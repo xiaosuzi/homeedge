@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="选择画质"
+        android:textSize="24sp"
+        android:textStyle="bold"
+        android:textColor="?attr/colorOnSurface"/>
+
+    <TextView
+        android:id="@+id/descriptionText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="画质越高，画面越清晰，消耗流量越多"
+        android:textSize="14sp"
+        android:textColor="?attr/colorOnSurfaceVariant"/>
+
+    <RadioGroup
+        android:id="@+id/qualityGroup"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:orientation="vertical">
+
+        <com.google.android.material.radiobutton.MaterialRadioButton
+            android:id="@+id/qualityAuto"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="自动（推荐）"
+            android:textSize="16sp"
+            android:padding="16dp"/>
+
+        <com.google.android.material.radiobutton.MaterialRadioButton
+            android:id="@+id/qualityLow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="流畅（省流量）"
+            android:textSize="16sp"
+            android:padding="16dp"/>
+
+        <com.google.android.material.radiobutton.MaterialRadioButton
+            android:id="@+id/qualityMedium"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="标清（平衡）"
+            android:textSize="16sp"
+            android:padding="16dp"/>
+
+        <com.google.android.material.radiobutton.MaterialRadioButton
+            android:id="@+id/qualityHigh"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="高清（高质量）"
+            android:textSize="16sp"
+            android:padding="16dp"/>
+
+    </RadioGroup>
+
+</LinearLayout>

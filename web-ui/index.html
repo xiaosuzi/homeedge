@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HomeEdge Remote Control</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    .header {
+      background: white;
+      border-radius: 15px;
+      padding: 25px;
+      margin-bottom: 25px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    }
+
+    .header h1 {
+      color: #333;
+      margin-bottom: 10px;
+    }
+
+    .header p {
+      color: #666;
+    }
+
+    .main-content {
+      display: flex;
+      gap: 25px;
+    }
+
+    .device-list-panel {
+      flex: 0 0 350px;
+      background: white;
+      border-radius: 15px;
+      padding: 20px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+      max-height: calc(100vh - 150px);
+      overflow-y: auto;
+    }
+
+    .panel-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: #333;
+      margin-bottom: 20px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #667eea;
+    }
+
+    .device-item {
+      background: #f8f9fa;
+      border-radius: 10px;
+      padding: 15px;
+      margin-bottom: 12px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      border: 2px solid transparent;
+    }
+
+    .device-item:hover {
+      background: #e9ecef;
+      transform: translateX(5px);
+    }
+
+    .device-item.selected {
+      border-color: #667eea;
+      background: #f0f4ff;
+    }
+
+    .device-item.offline {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .device-name {
+      font-weight: 600;
+      font-size: 16px;
+      color: #333;
+      margin-bottom: 5px;
+    }
+
+    .device-model {
+      font-size: 13px;
+      color: #666;
+      margin-bottom: 8px;
+    }
+
+    .device-status {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .status-online {
+      background: #d4edda;
+      color: #155724;
+    }
+
+    .status-offline {
+      background: #f8d7da;
+      color: #721c24;
+    }
+
+    .control-panel {
+      flex: 1;
+      background: white;
+      border-radius: 15px;
+      padding: 20px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-frame {
+      flex: 1;
+      background: #1a1a1a;
+      border-radius: 40px;
+      padding: 15px;
+      margin: 10px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 500px;
+    }
+
+    .phone-screen {
+      width: 100%;
+      height: 100%;
+      background: #000;
+      border-radius: 30px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .phone-screen video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .phone-screen canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    .placeholder-message {
+      color: #666;
+      font-size: 18px;
+      text-align: center;
+      padding: 50px;
+    }
+
+    .control-bar {
+      display: flex;
+      gap: 15px;
+      padding: 15px;
+      background: #f8f9fa;
+      border-radius: 10px;
+      margin-top: 15px;
+    }
+
+    .control-btn {
+      flex: 1;
+      padding: 12px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    .btn-primary {
+      background: #667eea;
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: #5568d3;
+    }
+
+    .btn-danger {
+      background: #dc3545;
+      color: white;
+    }
+
+    .btn-danger:hover {
+      background: #c82333;
+    }
+
+    .btn-secondary {
+      background: #6c757d;
+      color: white;
+    }
+
+    .btn-secondary:hover {
+      background: #5a6268;
+    }
+
+    .control-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .connection-status {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      padding: 10px 20px;
+      background: white;
+      border-radius: 25px;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #dc3545;
+    }
+
+    .status-dot.connected {
+      background: #28a745;
+    }
+
+    .loading-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+
+    .loading-spinner {
+      width: 60px;
+      height: 60px;
+      border: 4px solid #f3f3f3;
+      border-top: 4px solid #667eea;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .info-bar {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 0;
+      color: #666;
+      font-size: 13px;
+    }
+
+    .quality-indicator {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(0,0,0,0.7);
+      color: white;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .quality-control {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      background: rgba(0,0,0,0.7);
+      color: white;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .quality-control-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .quality-control-label {
+      color: #aaa;
+    }
+
+    .quality-select {
+      background: rgba(255,255,255,0.1);
+      color: white;
+      border: 1px solid rgba(255,255,255,0.3);
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .quality-select:focus {
+      outline: none;
+      border-color: #28a745;
+    }
+
+    .quality-select option {
+      background: #333;
+      color: white;
+    }
+
+    .quality-control-status {
+      font-size: 11px;
+      color: #888;
+    }
+
+    .quality-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 15px;
+    }
+
+    .quality-label {
+      color: #aaa;
+    }
+
+    .quality-value {
+      font-weight: 600;
+    }
+
+    .quality-value.excellent { color: #28a745; }
+    .quality-value.good { color: #5bc0de; }
+    .quality-value.fair { color: #ffc107; }
+    .quality-value.poor { color: #fd7e14; }
+    .quality-value.bad { color: #dc3545; }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>📱 HomeEdge Remote Control</h1>
+      <p>全球分布式Android设备远程控制平台</p>
+    </div>
+
+    <div class="connection-status">
+      <div class="status-dot" id="connectionDot"></div>
+      <span id="connectionText">连接中...</span>
+    </div>
+
+    <div class="main-content">
+      <div class="device-list-panel">
+        <div class="panel-title">📱 已连接设备</div>
+        <div id="deviceList">
+          <div class="placeholder-message">暂无设备连接</div>
+        </div>
+      </div>
+
+      <div class="control-panel">
+        <div class="panel-title">🎮 控制台</div>
+        
+        <div class="info-bar">
+          <span id="currentDevice">未选择设备</span>
+          <span id="connectionType">-</span>
+        </div>
+
+        <div class="phone-frame">
+          <div class="phone-screen" id="phoneScreen">
+            <div class="placeholder-message" id="placeholderMessage">
+              选择左侧设备开始远程控制
+            </div>
+            <video id="remoteVideo" class="hidden" autoplay playsinline></video>
+            <canvas id="controlCanvas" class="hidden"></canvas>
+            <div class="quality-indicator hidden" id="qualityIndicator">
+              <div class="quality-row">
+                <span class="quality-label">画质:</span>
+                <span class="quality-value" id="qualityValue">-</span>
+              </div>
+              <div class="quality-row">
+                <span class="quality-label">码率:</span>
+                <span class="quality-value" id="bitrateValue">-</span>
+              </div>
+              <div class="quality-row">
+                <span class="quality-label">延迟:</span>
+                <span class="quality-value" id="rttValue">-</span>
+              </div>
+              <div class="quality-row">
+                <span class="quality-label">丢包:</span>
+                <span class="quality-value" id="lossValue">-</span>
+              </div>
+            </div>
+            <div class="quality-control hidden" id="qualityControl">
+              <div class="quality-control-row">
+                <label class="quality-control-label">画质偏好:</label>
+                <select id="qualityPreference" class="quality-select">
+                  <option value="auto">自动</option>
+                  <option value="sd">标清 (省流量)</option>
+                  <option value="hd">高清 (平衡)</option>
+                  <option value="fhd">全高清 (高质量)</option>
+                </select>
+              </div>
+              <div class="quality-control-row">
+                <span class="quality-control-status" id="qualityStatus">当前: 自动</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="control-bar">
+          <button class="control-btn btn-primary" id="connectBtn" disabled>连接设备</button>
+          <button class="control-btn btn-secondary" id="disconnectBtn" disabled>断开连接</button>
+          <button class="control-btn btn-danger" id="screenshotBtn" disabled>截图</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="loading-overlay hidden" id="loadingOverlay">
+    <div class="loading-spinner"></div>
+  </div>
+
+  <script>
+    // SECURITY: XSS Prevention - HTML Escape Function
+    function escapeHtml(text) {
+      if (text === null || text === undefined) return '';
+      const div = document.createElement('div');
+      div.textContent = String(text);
+      return div.innerHTML;
+    }
+
+    const controllerId = 'controller_' + Math.random().toString(36).substr(2, 9);
+    let ws = null;
+    let selectedDeviceId = null;
+    let currentPeerConnection = null;
+    let dataChannel = null;
+    let localDescription = null;
+    let isConnected = false;
+
+    const deviceListEl = document.getElementById('deviceList');
+    const connectBtn = document.getElementById('connectBtn');
+    const disconnectBtn = document.getElementById('disconnectBtn');
+    const screenshotBtn = document.getElementById('screenshotBtn');
+    const remoteVideo = document.getElementById('remoteVideo');
+    const controlCanvas = document.getElementById('controlCanvas');
+    const placeholderMessage = document.getElementById('placeholderMessage');
+    const qualityIndicator = document.getElementById('qualityIndicator');
+    const qualityControl = document.getElementById('qualityControl');
+    const currentDeviceEl = document.getElementById('currentDevice');
+    const connectionTypeEl = document.getElementById('connectionType');
+    const connectionDot = document.getElementById('connectionDot');
+    const connectionText = document.getElementById('connectionText');
+    const loadingOverlay = document.getElementById('loadingOverlay');
+    const phoneScreen = document.getElementById('phoneScreen');
+
+    const rtcConfig = {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
+    };
+
+    function connect() {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${window.location.host}`;
+
+      ws = new WebSocket(wsUrl);
+
+      ws.onopen = () => {
+        console.log('WebSocket connected');
+        updateConnectionStatus(true);
+        ws.send(JSON.stringify({
+          type: 'controller_connect',
+          controllerId: controllerId
+        }));
+      };
+
+      ws.onmessage = (event) => {
+        const message = JSON.parse(event.data);
+        handleSignalingMessage(message);
+      };
+
+      ws.onclose = () => {
+        console.log('WebSocket disconnected');
+        updateConnectionStatus(false);
+        setTimeout(connect, 3000);
+      };
+
+      ws.onerror = (err) => {
+        console.error('WebSocket error:', err);
+      };
+    }
+
+    function handleSignalingMessage(message) {
+      switch (message.type) {
+        case 'controller_registered':
+          console.log('Registered as controller');
+          break;
+
+        case 'device_list':
+          updateDeviceList(message.devices);
+          break;
+
+        case 'offer':
+          handleOffer(message);
+          break;
+
+        case 'answer':
+          handleAnswer(message);
+          break;
+
+        case 'ice-candidate':
+          handleIceCandidate(message);
+          break;
+
+        case 'control-signal':
+          console.log('Control signal from device:', message.data);
+          break;
+
+        case 'device_connected':
+          console.log('Device connected:', message.deviceId);
+          break;
+
+        case 'device_disconnected':
+          console.log('Device disconnected:', message.deviceId);
+          if (selectedDeviceId === message.deviceId) {
+            disconnect();
+          }
+          break;
+      }
+    }
+
+    function updateDeviceList(devices) {
+      if (devices.length === 0) {
+        deviceListEl.innerHTML = '<div class="placeholder-message">暂无设备连接</div>';
+        return;
+      }
+
+      deviceListEl.innerHTML = devices.map(device => `
+        <div class="device-item ${device.status === 'offline' ? 'offline' : ''} ${selectedDeviceId === device.id ? 'selected' : ''}"
+             onclick="selectDevice('${escapeHtml(device.id)}', '${device.status}')">
+          <div class="device-name">${escapeHtml(device.name)}</div>
+          <div class="device-model">${escapeHtml(device.model)} • Android ${escapeHtml(device.osVersion)}</div>
+          <span class="device-status ${device.status === 'online' ? 'status-online' : 'status-offline'}">
+            ${device.status === 'online' ? '● 在线' : '○ 离线'}
+          </span>
+        </div>
+      `).join('');
+    }
+
+    function selectDevice(deviceId, status) {
+      if (status === 'offline') return;
+      
+      selectedDeviceId = deviceId;
+      const devices = deviceListEl.querySelectorAll('.device-item');
+      devices.forEach(d => d.classList.remove('selected'));
+      event.currentTarget.classList.add('selected');
+      
+      const deviceName = event.currentTarget.querySelector('.device-name').textContent;
+      currentDeviceEl.textContent = deviceName;
+      connectBtn.disabled = false;
+      
+      updateDeviceListUI();
+    }
+
+    async function connectToDevice() {
+      if (!selectedDeviceId) return;
+
+      showLoading(true);
+      connectionTypeEl.textContent = '连接中...';
+
+      try {
+        currentPeerConnection = new RTCPeerConnection(rtcConfig);
+
+        dataChannel = currentPeerConnection.createDataChannel('control', {
+          ordered: false,
+          maxRetransmits: 0
+        });
+
+        setupDataChannel(dataChannel);
+
+        currentPeerConnection.onicecandidate = (event) => {
+          if (event.candidate) {
+            sendSignaling({
+              type: 'ice-candidate',
+              targetId: selectedDeviceId,
+              targetType: 'device',
+              from: controllerId,
+              data: event.candidate
+            });
+          }
+        };
+
+        currentPeerConnection.ontrack = (event) => {
+          console.log('Received remote stream');
+          remoteVideo.srcObject = event.streams[0];
+          remoteVideo.classList.remove('hidden');
+          placeholderMessage.classList.add('hidden');
+          qualityIndicator.classList.remove('hidden');
+          qualityControl.classList.remove('hidden');
+        };
+
+        currentPeerConnection.ondatachannel = (event) => {
+          console.log('Received data channel');
+          setupDataChannel(event.channel);
+        };
+
+        const offer = await currentPeerConnection.createOffer({
+          offerToReceiveAudio: false,
+          offerToReceiveVideo: true
+        });
+
+        await currentPeerConnection.setLocalDescription(offer);
+
+        sendSignaling({
+          type: 'offer',
+          targetId: selectedDeviceId,
+          targetType: 'device',
+          from: controllerId,
+          data: {
+            sdp: currentPeerConnection.localDescription
+          }
+        });
+
+      } catch (err) {
+        console.error('Error creating peer connection:', err);
+        alert('创建连接失败: ' + err.message);
+        showLoading(false);
+      }
+    }
+
+    function setupDataChannel(channel) {
+      channel.onopen = () => {
+        console.log('Data channel opened');
+        isConnected = true;
+        updateControlState(true);
+        showLoading(false);
+        connectionTypeEl.textContent = '● P2P已连接';
+        controlCanvas.classList.remove('hidden');
+        setupControlCanvas();
+      };
+
+      channel.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          handleControlData(data);
+        } catch (err) {
+          console.error('Error parsing control data:', err);
+        }
+      };
+
+      channel.onclose = () => {
+        console.log('Data channel closed');
+        isConnected = false;
+        updateControlState(false);
+      };
+
+      channel.onerror = (err) => {
+        console.error('Data channel error:', err);
+      };
+    }
+
+    function handleControlData(data) {
+      console.log('Received control data:', data);
+
+      if (data.type === 'quality_update') {
+        updateQualityIndicator(data);
+      } else if (data.type === 'bitrate_update') {
+        updateBitrateDisplay(data);
+      } else if (data.type === 'network_stats') {
+        updateNetworkStats(data);
+      }
+    }
+
+    function updateQualityIndicator(data) {
+      const indicator = document.getElementById('qualityIndicator');
+      indicator.classList.remove('hidden');
+
+      const qualityValue = document.getElementById('qualityValue');
+      const bitrateValue = document.getElementById('bitrateValue');
+      const rttValue = document.getElementById('rttValue');
+      const lossValue = document.getElementById('lossValue');
+
+      qualityValue.textContent = data.quality || '-';
+      qualityValue.className = 'quality-value ' + getQualityClass(data.quality);
+
+      if (data.bitrate) {
+        bitrateValue.textContent = formatBitrate(data.bitrate);
+      }
+      if (data.rtt) {
+        rttValue.textContent = data.rtt + 'ms';
+        rttValue.className = 'quality-value ' + getRttClass(data.rtt);
+      }
+      if (data.lossRate !== undefined) {
+        lossValue.textContent = (data.lossRate * 100).toFixed(1) + '%';
+        lossValue.className = 'quality-value ' + getLossClass(data.lossRate);
+      }
+    }
+
+    function updateBitrateDisplay(data) {
+      const bitrateValue = document.getElementById('bitrateValue');
+      if (data.bitrate) {
+        bitrateValue.textContent = formatBitrate(data.bitrate);
+      }
+    }
+
+    function updateNetworkStats(data) {
+      const rttValue = document.getElementById('rttValue');
+      const lossValue = document.getElementById('lossValue');
+
+      if (data.stats) {
+        if (data.stats.rtt) {
+          rttValue.textContent = data.stats.rtt + 'ms';
+          rttValue.className = 'quality-value ' + getRttClass(data.stats.rtt);
+        }
+        if (data.stats.lossRate !== undefined) {
+          lossValue.textContent = (data.stats.lossRate * 100).toFixed(1) + '%';
+          lossValue.className = 'quality-value ' + getLossClass(data.stats.lossRate);
+        }
+      }
+    }
+
+    function getQualityClass(quality) {
+      switch (quality) {
+        case '超清': return 'excellent';
+        case '高清': return 'good';
+        case '标清': return 'fair';
+        case '流畅': return 'poor';
+        default: return '';
+      }
+    }
+
+    function getRttClass(rtt) {
+      if (rtt < 50) return 'excellent';
+      if (rtt < 100) return 'good';
+      if (rtt < 200) return 'fair';
+      if (rtt < 400) return 'poor';
+      return 'bad';
+    }
+
+    function getLossClass(lossRate) {
+      if (lossRate < 0.01) return 'excellent';
+      if (lossRate < 0.03) return 'good';
+      if (lossRate < 0.05) return 'fair';
+      if (lossRate < 0.10) return 'poor';
+      return 'bad';
+    }
+
+    function formatBitrate(bitrate) {
+      if (bitrate >= 1000000) {
+        return (bitrate / 1000000).toFixed(1) + ' Mbps';
+      } else if (bitrate >= 1000) {
+        return (bitrate / 1000).toFixed(0) + ' kbps';
+      }
+      return bitrate + ' bps';
+    }
+
+    function hideQualityIndicator() {
+      const indicator = document.getElementById('qualityIndicator');
+      indicator.classList.add('hidden');
+      const control = document.getElementById('qualityControl');
+      if (control) control.classList.add('hidden');
+    }
+
+    function handleQualityPreferenceChange(preference) {
+      const statusEl = document.getElementById('qualityStatus');
+      let maxQuality = 'ULTRA';
+      let statusText = '自动';
+
+      switch (preference) {
+        case 'sd':
+          maxQuality = 'LOW';
+          statusText = '标清 (限速)';
+          break;
+        case 'hd':
+          maxQuality = 'HIGH';
+          statusText = '高清 (平衡)';
+          break;
+        case 'fhd':
+          maxQuality = 'ULTRA';
+          statusText = '全高清 (高质量)';
+          break;
+        default:
+          maxQuality = 'ULTRA';
+          statusText = '自动';
+      }
+
+      if (statusEl) {
+        statusEl.textContent = '当前: ' + statusText;
+      }
+
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({
+          type: 'quality_preference',
+          preference: preference,
+          maxQuality: maxQuality,
+          timestamp: Date.now()
+        }));
+        console.log('Quality preference sent:', preference, maxQuality);
+      }
+    }
+
+    function updateQualityControlFromServer(data) {
+      const statusEl = document.getElementById('qualityStatus');
+      const preferenceEl = document.getElementById('qualityPreference');
+
+      if (data.effectiveQuality && statusEl) {
+        statusEl.textContent = '当前: ' + data.effectiveQuality;
+      }
+
+      if (data.actualMaxQuality && preferenceEl) {
+        let prefValue = 'auto';
+        if (data.actualMaxQuality === 'LOW') prefValue = 'sd';
+        else if (data.actualMaxQuality === 'HIGH') prefValue = 'hd';
+        else if (data.actualMaxQuality === 'ULTRA') prefValue = 'fhd';
+
+        preferenceEl.value = prefValue;
+      }
+    }
+
+    async function handleOffer(message) {
+      try {
+        currentPeerConnection = new RTCPeerConnection(rtcConfig);
+
+        currentPeerConnection.onicecandidate = (event) => {
+          if (event.candidate) {
+            sendSignaling({
+              type: 'ice-candidate',
+              targetId: message.from,
+              targetType: 'controller',
+              from: controllerId,
+              data: event.candidate
+            });
+          }
+        };
+
+        currentPeerConnection.ontrack = (event) => {
+          remoteVideo.srcObject = event.streams[0];
+          remoteVideo.classList.remove('hidden');
+          placeholderMessage.classList.add('hidden');
+          qualityIndicator.classList.remove('hidden');
+          qualityControl.classList.remove('hidden');
+        };
+
+        currentPeerConnection.ondatachannel = (event) => {
+          setupDataChannel(event.channel);
+        };
+
+        await currentPeerConnection.setRemoteDescription(new RTCSessionDescription(message.data.sdp));
+
+        const answer = await currentPeerConnection.createAnswer();
+        await currentPeerConnection.setLocalDescription(answer);
+
+        sendSignaling({
+          type: 'answer',
+          targetId: message.from,
+          targetType: 'device',
+          from: controllerId,
+          data: {
+            sdp: currentPeerConnection.localDescription
+          }
+        });
+
+      } catch (err) {
+        console.error('Error handling offer:', err);
+      }
+    }
+
+    async function handleAnswer(message) {
+      try {
+        await currentPeerConnection.setRemoteDescription(new RTCSessionDescription(message.data.sdp));
+        showLoading(false);
+      } catch (err) {
+        console.error('Error handling answer:', err);
+      }
+    }
+
+    async function handleIceCandidate(message) {
+      try {
+        if (currentPeerConnection) {
+          await currentPeerConnection.addIceCandidate(new RTCIceCandidate(message.data));
+        }
+      } catch (err) {
+        console.error('Error adding ICE candidate:', err);
+      }
+    }
+
+    function sendSignaling(message) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(message));
+      }
+    }
+
+    function disconnect() {
+      if (currentPeerConnection) {
+        currentPeerConnection.close();
+        currentPeerConnection = null;
+      }
+
+      if (dataChannel) {
+        dataChannel.close();
+        dataChannel = null;
+      }
+
+      isConnected = false;
+      remoteVideo.srcObject = null;
+      remoteVideo.classList.add('hidden');
+      controlCanvas.classList.add('hidden');
+      placeholderMessage.classList.remove('hidden');
+      hideQualityIndicator();
+
+      updateControlState(false);
+      selectedDeviceId = null;
+      currentDeviceEl.textContent = '未选择设备';
+      connectionTypeEl.textContent = '-';
+      
+      updateDeviceListUI();
+    }
+
+    function updateControlState(connected) {
+      connectBtn.disabled = connected || !selectedDeviceId;
+      disconnectBtn.disabled = !connected;
+      screenshotBtn.disabled = !connected;
+    }
+
+    function updateDeviceListUI() {
+      const devices = deviceListEl.querySelectorAll('.device-item');
+      devices.forEach(d => {
+        if (d.querySelector('.device-status').classList.contains('status-offline')) {
+          d.classList.add('offline');
+        }
+      });
+    }
+
+    function updateConnectionStatus(connected) {
+      if (connected) {
+        connectionDot.classList.add('connected');
+        connectionText.textContent = '已连接';
+      } else {
+        connectionDot.classList.remove('connected');
+        connectionText.textContent = '连接中...';
+      }
+    }
+
+    function showLoading(show) {
+      if (show) {
+        loadingOverlay.classList.remove('hidden');
+      } else {
+        loadingOverlay.classList.add('hidden');
+      }
+    }
+
+    function setupControlCanvas() {
+      const canvas = controlCanvas;
+      const ctx = canvas.getContext('2d');
+      let isDrawing = false;
+      let lastX = 0;
+      let lastY = 0;
+
+      function resizeCanvas() {
+        const rect = phoneScreen.getBoundingClientRect();
+        canvas.width = rect.width;
+        canvas.height = rect.height;
+      }
+
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+
+      function getTouchPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const touch = e.touches ? e.touches[0] : e;
+        return {
+          x: (touch.clientX - rect.left) * (canvas.width / rect.width),
+          y: (touch.clientY - rect.top) * (canvas.height / rect.height)
+        };
+      }
+
+      function sendTouchEvent(type, x, y) {
+        if (!isConnected || !dataChannel) return;
+
+        const video = remoteVideo;
+        const videoRect = video.getBoundingClientRect();
+        
+        const normalizedX = (x - videoRect.left) / videoRect.width;
+        const normalizedY = (y - videoRect.top) / videoRect.height;
+
+        const touchData = {
+          action: type,
+          x: Math.max(0, Math.min(1, normalizedX)),
+          y: Math.max(0, Math.min(1, normalizedY)),
+          timestamp: Date.now()
+        };
+
+        dataChannel.send(JSON.stringify(touchData));
+      }
+
+      canvas.addEventListener('mousedown', (e) => {
+        isDrawing = true;
+        const pos = getTouchPos(e);
+        lastX = pos.x;
+        lastY = pos.y;
+        sendTouchEvent('touchstart', e.clientX, e.clientY);
+      });
+
+      canvas.addEventListener('mousemove', (e) => {
+        if (!isDrawing) return;
+        const pos = getTouchPos(e);
+        sendTouchEvent('touchmove', e.clientX, e.clientY);
+        lastX = pos.x;
+        lastY = pos.y;
+      });
+
+      canvas.addEventListener('mouseup', () => {
+        isDrawing = false;
+        sendTouchEvent('touchend', lastX, lastY);
+      });
+
+      canvas.addEventListener('mouseleave', () => {
+        if (isDrawing) {
+          isDrawing = false;
+          sendTouchEvent('touchend', lastX, lastY);
+        }
+      });
+
+      canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        isDrawing = true;
+        const pos = getTouchPos(e);
+        lastX = pos.x;
+        lastY = pos.y;
+        sendTouchEvent('touchstart', e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: false });
+
+      canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (!isDrawing) return;
+        sendTouchEvent('touchmove', e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: false });
+
+      canvas.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        isDrawing = false;
+        sendTouchEvent('touchend', lastX, lastY);
+      });
+
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        if (!isConnected || !dataChannel) return;
+        
+        dataChannel.send(JSON.stringify({
+          action: 'scroll',
+          deltaX: e.deltaX,
+          deltaY: e.deltaY,
+          timestamp: Date.now()
+        }));
+      }, { passive: false });
+    }
+
+    function takeScreenshot() {
+      if (!remoteVideo.srcObject) return;
+      
+      const canvas = document.createElement('canvas');
+      canvas.width = remoteVideo.videoWidth;
+      canvas.height = remoteVideo.videoHeight;
+      
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(remoteVideo, 0, 0);
+      
+      const link = document.createElement('a');
+      link.download = `screenshot_${Date.now()}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    }
+
+    connectBtn.addEventListener('click', connectToDevice);
+    disconnectBtn.addEventListener('click', disconnect);
+    screenshotBtn.addEventListener('click', takeScreenshot);
+
+    const qualityPreference = document.getElementById('qualityPreference');
+    qualityPreference.addEventListener('change', (e) => {
+      handleQualityPreferenceChange(e.target.value);
+    });
+
+    connect();
+
+    if (window.location.search.includes('perf=true')) {
+      var wvScript = document.createElement('script');
+      wvScript.src = '/web-vitals.js';
+      wvScript.onload = function() { console.log('[WebVitals] Loaded'); };
+      document.head.appendChild(wvScript);
+    }
+  </script>
+</body>
+</html>

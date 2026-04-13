@@ -1,0 +1,243 @@
+version: '3.8'
+
+services:
+  # HomeEdge Server
+  server:
+    build:
+      context: ./cloud-server
+      dockerfile: Dockerfile
+    container_name: homeedge-server
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3001"  # Only bind to localhost
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - HTTPS_PORT=3002
+      - ENABLE_HTTPS=false
+      - ENABLE_CLUSTER_MODE=false
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=homeedge
+      - DB_USER=homeedge
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_REPLICA_HOST=${DB_REPLICA_HOST:-}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - REDIS_CACHE_TTL=3600
+      - CORS_ORIGIN=${CORS_ORIGIN}
+      - JWT_SECRET=${JWT_SECRET}
+      - TURN_SERVER_HOST=${TURN_SERVER_HOST:-}
+      - TURN_STATIC_AUTH_SECRET=${TURN_STATIC_AUTH_SECRET:-}
+      - USE_REDIS_RATE_LIMIT=false
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./cloud-server/data:/app/data
+      - ./cloud-server/logs:/app/logs
+      - ./cloud-server/ssl:/app/ssl:ro
+    networks:
+      - homeedge-network
+    # SECURITY: Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+    # SECURITY: Read-only root filesystem
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/logs
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3001/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    # SECURITY: Drop privileges
+    user: "1000:1000"
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: homeedge-postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=homeedge
+      - POSTGRES_USER=homeedge
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+      # SECURITY: PostgreSQL security settings
+      - POSTGRES_INITDB_ARGS=--encoding=UTF8 --locale=C
+      - POSTGRES_HOST_AUTH_METHOD=scram-sha-256
+      - POSTGRES_INITDB_POSTGRES_PASSWORD=${DB_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./init-scripts:/docker-entrypoint-initdb.d:ro
+    # SECURITY: No port exposed to host - internal network only
+    expose:
+      - "5432"
+    networks:
+      - homeedge-network
+    # SECURITY: Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U homeedge -d homeedge"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: homeedge-redis
+    restart: unless-stopped
+    # SECURITY: Redis password protection
+    command: >
+      redis-server 
+      --requirepass ${REDIS_PASSWORD}
+      --bind 0.0.0.0
+      --protected-mode yes
+      --tcp-backlog 511
+      --timeout 60
+      --tcp-keepalive 300
+    volumes:
+      - redis-data:/data
+    # SECURITY: No port exposed - internal network only
+    expose:
+      - "6379"
+    networks:
+      - homeedge-network
+    # SECURITY: Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 256M
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Nginx Reverse Proxy
+  nginx:
+    image: nginx:alpine
+    container_name: homeedge-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - ./cloud-server/web-ui:/usr/share/nginx/html:ro
+    depends_on:
+      - server
+    networks:
+      - homeedge-network
+    # SECURITY: Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 128M
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+
+  # Prometheus Metrics (Optional)
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: homeedge-prometheus
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9090:9090"  # Only localhost
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+      - '--web.enable-lifecycle'
+    networks:
+      - homeedge-network
+    # SECURITY: Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 512M
+    security_opt:
+      - no-new-privileges:true
+    profiles:
+      - monitoring
+
+  # Grafana Dashboard (Optional)
+  grafana:
+    image: grafana/grafana:latest
+    container_name: homeedge-grafana
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"  # Only localhost
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_USERS_ALLOW_ORG_CREATE=false
+      - GF_AUTH_ANONYMOUS_ENABLED=false
+      - GF_AUTH_DISABLE_LOGIN_FORM=true
+    volumes:
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - homeedge-network
+    # SECURITY: Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+    security_opt:
+      - no-new-privileges:true
+    profiles:
+      - monitoring
+
+networks:
+  homeedge-network:
+    driver: bridge
+    # SECURITY: Internal network only - no external access
+    driver_opts:
+      com.docker.network.bridge.name: homeedge-bridge
+
+volumes:
+  postgres-data:
+    driver: local
+  redis-data:
+    driver: local
+  prometheus-data:
+    driver: local
+  grafana-data:
+    driver: local

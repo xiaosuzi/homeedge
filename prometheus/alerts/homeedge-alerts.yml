@@ -1,0 +1,246 @@
+groups:
+  - name: homeedge-performance
+    interval: 30s
+    rules:
+      - alert: HighHttpLatencyP95
+        expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le, route)) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High HTTP latency detected"
+          description: "Route {{ $labels.route }} P95 latency is {{ $value | humanizeDuration }} which exceeds 1s threshold"
+
+      - alert: CriticalHttpLatencyP99
+        expr: histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket[5m])) by (le, route)) > 3
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical HTTP latency detected"
+          description: "Route {{ $labels.route }} P99 latency is {{ $value | humanizeDuration }} which exceeds 3s threshold"
+
+      - alert: HighErrorRate
+        expr: sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m])) > 0.01
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High HTTP 5xx error rate"
+          description: "HTTP 5xx error rate is {{ $value | humanizePercentage }} which exceeds 1% threshold"
+
+      - alert: CriticalErrorRate
+        expr: sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical HTTP error rate"
+          description: "HTTP 5xx error rate is {{ $value | humanizePercentage }} which exceeds 5% threshold"
+
+      - alert: HighHttpRequestRate
+        expr: sum(rate(http_requests_total[5m])) > 1000
+        for: 5m
+        labels:
+          severity: info
+        annotations:
+          summary: "High HTTP request rate"
+          description: "HTTP request rate is {{ $value | humanize }} req/s"
+
+  - name: homeedge-cache
+    interval: 30s
+    rules:
+      - alert: LowCacheHitRate
+        expr: sum(rate(homeedge_cache_hits_total[5m])) / (sum(rate(homeedge_cache_hits_total[5m])) + sum(rate(homeedge_cache_misses_total[5m]))) < 0.7
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Low cache hit rate"
+          description: "Cache hit rate is {{ $value | humanizePercentage }} which is below 70% threshold"
+
+      - alert: CriticalCacheHitRate
+        expr: sum(rate(homeedge_cache_hits_total[5m])) / (sum(rate(homeedge_cache_hits_total[5m])) + sum(rate(homeedge_cache_misses_total[5m]))) < 0.5
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical cache hit rate"
+          description: "Cache hit rate is {{ $value | humanizePercentage }} which is below 50% threshold"
+
+      - alert: HighCacheMissRate
+        expr: sum(rate(homeedge_cache_misses_total[5m])) > 1000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High cache miss rate"
+          description: "Cache miss rate is {{ $value | humanize }} misses/s"
+
+  - name: homeedge-database
+    interval: 30s
+    rules:
+      - alert: HighDatabaseLatency
+        expr: histogram_quantile(0.95, sum(rate(homeedge_db_query_duration_seconds_bucket[5m])) by (le, operation)) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High database query latency"
+          description: "Database operation {{ $labels.operation }} P95 latency is {{ $value | humanizeDuration }} which exceeds 500ms threshold"
+
+      - alert: CriticalDatabaseLatency
+        expr: histogram_quantile(0.99, sum(rate(homeedge_db_query_duration_seconds_bucket[5m])) by (le, operation)) > 1
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical database latency"
+          description: "Database operation {{ $labels.operation }} P99 latency is {{ $value | humanizeDuration }} which exceeds 1s threshold"
+
+      - alert: DatabaseConnectionPoolExhausted
+        expr: homeedge_db_connections{pool="primary", state="waiting"} > 10
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Database connection pool waiting"
+          description: "{{ $value }} requests waiting for database connection, pool may be exhausted"
+
+      - alert: HighDatabaseConnections
+        expr: homeedge_db_connections{pool="primary", state="total"} / homeedge_db_connections{pool="primary", state="total"} > 0.8
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High database connection usage"
+          description: "Database connection usage is above 80%"
+
+  - name: homeedge-websocket
+    interval: 30s
+    rules:
+      - alert: HighWebSocketConnections
+        expr: homeedge_devices_connected + homeedge_controllers_connected > 4500
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High WebSocket connection count"
+          description: "{{ $value }} WebSocket connections, approaching limit"
+
+      - alert: CriticalWebSocketConnections
+        expr: homeedge_devices_connected + homeedge_controllers_connected > 4900
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical WebSocket connection count"
+          description: "{{ $value }} WebSocket connections, at risk of hitting limit"
+
+      - alert: WebSocketConnectionDrop
+        expr: abs(delta(homeedge_devices_connected[5m])) > 100
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "WebSocket connection drop detected"
+          description: "{{ $value }} devices disconnected in last 5 minutes"
+
+  - name: homeedge-auth
+    interval: 30s
+    rules:
+      - alert: HighAuthFailureRate
+        expr: sum(rate(homeedge_auth_attempts_total{result="failure"}[5m])) / sum(rate(homeedge_auth_attempts_total[5m])) > 0.3
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High authentication failure rate"
+          description: "Authentication failure rate is {{ $value | humanizePercentage }} which exceeds 30% threshold"
+
+      - alert: BruteForceAttack
+        expr: sum(rate(homeedge_auth_attempts_total{result="failure"}[1m])) > 10
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Possible brute force attack detected"
+          description: "{{ $value }} failed authentication attempts per second in the last minute"
+
+      - alert: HighSessionCount
+        expr: homeedge_active_sessions > 1000
+        for: 10m
+        labels:
+          severity: info
+        annotations:
+          summary: "High number of active sessions"
+          description: "{{ $value }} active sessions"
+
+  - name: homeedge-batch
+    interval: 30s
+    rules:
+      - alert: HighBatchOperationQueue
+        expr: homeedge_batch_operations_active > 50
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High batch operation queue"
+          description: "{{ $value }} batch operations are active or queued"
+
+      - alert: SlowBatchOperations
+        expr: histogram_quantile(0.95, sum(rate(homeedge_batch_operations_duration_seconds_bucket[5m])) by (le, operation_type)) > 30
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Slow batch operations"
+          description: "Batch operation type {{ $labels.operation_type }} P95 duration is {{ $value | humanizeDuration }} which exceeds 30s"
+
+  - name: homeedge-infrastructure
+    interval: 30s
+    rules:
+      - alert: HighMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) > 0.8
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory usage on server"
+          description: "Server memory usage is {{ $value | humanizePercentage }} which exceeds 80%"
+
+      - alert: CriticalMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) > 0.95
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical memory usage on server"
+          description: "Server memory usage is {{ $value | humanizePercentage }} which exceeds 95%"
+
+      - alert: HighCpuUsage
+        expr: 100 - (avg by(instance) (irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage on server"
+          description: "Server CPU usage is {{ $value | humanizePercentage }} which exceeds 80%"
+
+      - alert: LowDiskSpace
+        expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) < 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Low disk space on server"
+          description: "Server disk space is below 10%"
+
+      - alert: CriticalDiskSpace
+        expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) < 0.05
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical disk space on server"
+          description: "Server disk space is below 5%"

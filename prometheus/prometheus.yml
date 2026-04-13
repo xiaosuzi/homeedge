@@ -1,0 +1,44 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []
+
+rule_files: []
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: 'homeedge-server'
+    static_configs:
+      - targets: ['server:3001']
+    metrics_path: '/api/metrics'
+    scrape_interval: 10s
+
+  - job_name: 'homeedge-server-health'
+    static_configs:
+      - targets: ['server:3001']
+    metrics_path: '/api/health'
+    scrape_interval: 30s
+
+  - job_name: 'homeedge-server-cluster'
+    static_configs:
+      - targets: ['server-primary:3001', 'server-replica-1:3001', 'server-replica-2:3001']
+    metrics_path: '/api/metrics'
+    scrape_interval: 10s
+    scrape_timeout: 5s
+
+  - job_name: 'homeedge-postgres'
+    static_configs:
+      - targets: ['postgres:5432']
+    scrape_interval: 30s
+
+  - job_name: 'homeedge-redis'
+    static_configs:
+      - targets: ['redis:6379']
+    scrape_interval: 30s

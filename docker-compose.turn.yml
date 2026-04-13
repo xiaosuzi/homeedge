@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  # ============================================
+  # Coturn TURN Server for WebRTC NAT Traversal
+  # ============================================
+  turn-server:
+    image: instrumentisto/coturn:latest
+    container_name: homeedge-turn
+    restart: unless-stopped
+    environment:
+      - TURN_SERVER_NAME=${TURN_SERVER_NAME:-homeedge-turn}
+      - TURN_EXTERNAL_IP=${TURN_EXTERNAL_IP}
+    ports:
+      - "3478:3478/udp"
+      - "3478:3478/tcp"
+      - "49160-49200:49160-49200/udp"
+    volumes:
+      - ./turn/turnserver.conf:/etc/coturn/turnserver.conf:ro
+      - ./turn/turndb:/var/lib/coturn/turndb
+      - ./turn/logs:/var/log/coturn
+    networks:
+      - homeedge-cluster
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+        reservations:
+          cpus: '1.0'
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "turnadmin", "-L"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+networks:
+  homeedge-cluster:
+    external: true

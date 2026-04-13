@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HomeEdge 设备监控 Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        
+        .header h1 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        
+        .stat-card h3 {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 10px;
+        }
+        
+        .stat-value {
+            font-size: 32px;
+            font-weight: bold;
+            color: #667eea;
+        }
+        
+        .stat-card.warning .stat-value {
+            color: #ff9800;
+        }
+        
+        .stat-card.success .stat-value {
+            color: #4caf50;
+        }
+        
+        .device-table {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+        
+        th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        tr:hover {
+            background: #f8f9fa;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        
+        .status-online {
+            background: #c8e6c9;
+            color: #155724;
+        }
+        
+        .status-offline {
+            background: #ffcdd2;
+            color: #b71c1c;
+        }
+        
+        .btn {
+            padding: 6px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+        
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .btn:hover {
+            opacity: 0.8;
+        }
+        
+        .actions {
+            display: flex;
+            gap: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 HomeEdge 设备监控 Dashboard</h1>
+            <p>实时设备状态和使用统计</p>
+        </div>
+        
+        <div class="stats-grid">
+            <div class="stat-card success">
+                <h3>在线设备</h3>
+                <div class="stat-value" id="onlineDevices">0</div>
+            </div>
+            
+            <div class="stat-card">
+                <h3>总消息数</h3>
+                <div class="stat-value" id="totalMessages">0</div>
+            </div>
+            
+            <div class="stat-card warning">
+                <h3>总流量</h3>
+                <div class="stat-value" id="totalData">0 MB</div>
+            </div>
+            
+            <div class="stat-card">
+                <h3>活跃会话</h3>
+                <div class="stat-value" id="activeSessions">0</div>
+            </div>
+        </div>
+        
+        <div class="device-table">
+            <h2>设备列表</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>设备ID</th>
+                        <th>状态</th>
+                        <th>消息数</th>
+                        <th>流量</th>
+                        <th>最后活跃</th>
+                        <th>错误数</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody id="deviceTableBody">
+                    <tr>
+                        <td colspan="7" style="text-align: center; color: #999;">加载中...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+    <script>
+        let ws;
+        
+        function connect() {
+            ws = new WebSocket(`ws://${location.host}`);
+            
+            ws.onopen = () => {
+                console.log('Dashboard connected');
+                ws.send(JSON.stringify({ type: 'dashboard_connect' }));
+                setInterval(updateStats, 5000);
+            };
+            
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                if (data.type === 'stats') {
+                    updateDashboard(data);
+                }
+            };
+            
+            ws.onclose = () => {
+                console.log('Dashboard disconnected, reconnecting...');
+                setTimeout(connect, 3000);
+            };
+        }
+        
+        function updateDashboard(data) {
+            document.getElementById('onlineDevices').textContent = data.summary?.totalDevices || 0;
+            document.getElementById('totalMessages').textContent = data.summary?.totalMessages || 0;
+            document.getElementById('totalData').textContent = data.summary?.totalDataTransferredMB || 0;
+            
+            const tbody = document.getElementById('deviceTableBody');
+            tbody.innerHTML = '';
+            
+            (data.devices || []).forEach(device => {
+                const row = tbody.insertRow();
+                row.innerHTML = `
+                    <td>${device.deviceId.substring(0, 16)}...</td>
+                    <td><span class="status-badge ${device.status}">${device.status || 'offline'}</span></td>
+                    <td>${device.messages || 0}</td>
+                    <td>${((device.bytesTransferred || 0) / 1024 / 1024).toFixed(2)} MB</td>
+                    <td>${device.lastSeen ? new Date(device.lastSeen).toLocaleString() : 'N/A'}</td>
+                    <td>${device.errors || 0}</td>
+                    <td class="actions">
+                        <button class="btn btn-primary" onclick="sendCommand('${device.deviceId}', 'restart')">重启</button>
+                        <button class="btn btn-danger" onclick="sendCommand('${device.deviceId}', 'stop')">停止</button>
+                    </td>
+                `;
+            });
+        }
+        
+        function updateStats() {
+            fetch('/api/stats')
+                .then(r => r.json())
+                .then(updateDashboard)
+                .catch(console.error);
+        }
+        
+        function sendCommand(deviceId, command) {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({
+                    type: 'admin_command',
+                    deviceId,
+                    command
+                }));
+            }
+        }
+        
+        connect();
+    </script>
+</body>
+</html>
