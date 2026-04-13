@@ -110,7 +110,7 @@ public class AgentService extends Service {
     private PerformanceDashboard performanceDashboard;
     private PerformanceMonitor performanceMonitor;
     private RegionOptimizer regionOptimizer;
-    private H264FrameInjector frameInjector;
+    private EnhancedH265FrameInjector frameInjector;
     private BandwidthAdaptor.QualityLevel initialQuality = BandwidthAdaptor.QualityLevel.MEDIUM;
 
     private int screenWidth;
@@ -301,8 +301,8 @@ public class AgentService extends Service {
             frameInjector.release();
         }
 
-        frameInjector = new H264FrameInjector(this, eglBase, videoSource, videoTrack, bandwidthAdaptor);
-        frameInjector.setListener(new H264FrameInjector.FrameInjectionListener() {
+        frameInjector = new EnhancedH265FrameInjector(this, eglBase, videoSource, videoTrack, bandwidthAdaptor);
+        frameInjector.setListener(new EnhancedH265FrameInjector.FrameInjectionListener() {
             @Override
             public void onFrameInjected(int width, int height, long timestampNs) {
                 AppLogger.d(TAG, String.format("Frame injected: %dx%d", width, height));
@@ -324,12 +324,23 @@ public class AgentService extends Service {
             }
 
             @Override
+            public void onCodecChanged(EnhancedH265FrameInjector.VideoCodecType codec) {
+                AppLogger.i(TAG, "Frame injector codec changed to: " + codec.name());
+            }
+
+            @Override
             public void onError(String error) {
                 AppLogger.e(TAG, "Frame injector error: " + error);
             }
+
+            @Override
+            public void onGopStats(VideoGopController.GopStats stats) {
+                AppLogger.d(TAG, String.format("GOP stats - Frames: %d, KeyFrames: %d, Ratio: %.2f%%",
+                        stats.totalFrames, stats.keyFrames, stats.keyFrameRatio * 100));
+            }
         });
         frameInjector.initialize();
-        AppLogger.i(TAG, "H264 Frame Injector setup completed");
+        AppLogger.i(TAG, "Enhanced H265 Frame Injector setup completed");
     }
 
     private void startABRMonitoring() {

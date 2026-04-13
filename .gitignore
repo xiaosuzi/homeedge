@@ -45,3 +45,6 @@ Thumbs.db
 # Backup files
 *.backup
 backups/
+
+# Graphify cache
+graphify-out/
