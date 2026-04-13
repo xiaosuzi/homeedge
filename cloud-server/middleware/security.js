@@ -5,6 +5,7 @@
 
 const crypto = require('crypto');
 const config = require('../config');
+const cfg = config.getAll();
 
 /**
  * CORS Configuration

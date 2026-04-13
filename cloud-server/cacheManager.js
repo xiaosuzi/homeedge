@@ -4,7 +4,7 @@
  * Purpose: Multi-layer caching for high-performance distributed deployment
  */
 
-const config = require('../config');
+const config = require('./config');
 const { createClient } = require('redis');
 
 class CacheManager {

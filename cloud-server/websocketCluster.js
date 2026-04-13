@@ -4,7 +4,7 @@
  * Purpose: Enable horizontal scaling of WebSocket connections using Redis Pub/Sub
  */
 
-const config = require('../config');
+const config = require('./config');
 const { createClient } = require('redis');
 
 class WebSocketClusterManager {
